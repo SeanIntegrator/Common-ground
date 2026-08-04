@@ -25,13 +25,36 @@ const cleanRoom = (r) =>
   (String(r || 'default').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32)) || 'default';
 
 const cleanCode = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 6);
+const cleanName = (n) => String(n || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+
+const emptySide = () => ({ yes: [], no: [] });
+const emptyTravellers = () => ({ a: '', b: '' });
+
+// Rooms written before visited lists existed stored each side as a bare array of
+// codes. Read those as the side's yes list.
+function asSide(v) {
+  if (Array.isArray(v)) return { yes: v.slice(0, MAX_PICKS), no: [] };
+  const yes = Array.isArray(v && v.yes) ? v.yes : [];
+  const no = Array.isArray(v && v.no) ? v.no : [];
+  return { yes: yes.slice(0, MAX_PICKS), no: no.slice(0, MAX_PICKS) };
+}
+
+function asTravellers(v) {
+  return { a: cleanName(v && v.a), b: cleanName(v && v.b) };
+}
 
 function load(room) {
   if (rooms.has(room)) return rooms.get(room);
-  let state = { a: [], b: [], names: {}, updated: 0 };
+  let state = { a: emptySide(), b: emptySide(), names: {}, travellers: emptyTravellers(), updated: 0 };
   try {
     const raw = JSON.parse(fs.readFileSync(path.join(DATA_DIR, room + '.json'), 'utf8'));
-    state = { a: raw.a || [], b: raw.b || [], names: raw.names || {}, updated: raw.updated || 0 };
+    state = {
+      a: asSide(raw.a),
+      b: asSide(raw.b),
+      names: raw.names || {},
+      travellers: asTravellers(raw.travellers),
+      updated: raw.updated || 0,
+    };
   } catch (_) { /* new room */ }
   rooms.set(room, state);
   return state;
@@ -114,19 +137,37 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  if (req.method === 'POST' && url.pathname === '/api/toggle') {
+  if (req.method === 'POST' && url.pathname === '/api/mark') {
     let body;
     try { body = await readBody(req); } catch { return json(res, 400, { error: 'bad body' }); }
     const side = body.side === 'b' ? 'b' : 'a';
     const code = cleanCode(body.code);
     if (!code) return json(res, 400, { error: 'missing country code' });
+    const mark = body.mark === 'yes' || body.mark === 'no' ? body.mark : null;
 
     const state = load(room);
-    const i = state[side].indexOf(code);
-    if (i >= 0) state[side].splice(i, 1);
-    else if (state[side].length < MAX_PICKS) state[side].push(code);
+    const lists = state[side];
+    // A country belongs to at most one of the traveller's two lists.
+    for (const list of [lists.yes, lists.no]) {
+      const i = list.indexOf(code);
+      if (i >= 0) list.splice(i, 1);
+    }
+    if (mark && lists[mark].length < MAX_PICKS) lists[mark].push(code);
     if (body.name) state.names[code] = String(body.name).slice(0, 80);
 
+    save(room, state);
+    return json(res, 200, state);
+  }
+
+  if (req.method === 'POST' && url.pathname === '/api/claim') {
+    let body;
+    try { body = await readBody(req); } catch { return json(res, 400, { error: 'bad body' }); }
+    const side = body.side === 'b' ? 'b' : 'a';
+    const name = cleanName(body.name);
+    if (!name) return json(res, 400, { error: 'missing name' });
+
+    const state = load(room);
+    state.travellers[side] = name;
     save(room, state);
     return json(res, 200, state);
   }
@@ -135,8 +176,8 @@ const server = http.createServer(async (req, res) => {
     let body;
     try { body = await readBody(req); } catch { return json(res, 400, { error: 'bad body' }); }
     const state = load(room);
-    if (body.side === 'all') { state.a = []; state.b = []; }
-    else state[body.side === 'b' ? 'b' : 'a'] = [];
+    const sides = body.side === 'all' ? ['a', 'b'] : [body.side === 'b' ? 'b' : 'a'];
+    for (const s of sides) state[s] = emptySide();
     save(room, state);
     return json(res, 200, state);
   }
