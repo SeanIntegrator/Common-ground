@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Common Ground</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link href="https://api.mapbox.com/mapbox-gl-js/v3.6.0/mapbox-gl.css" rel="stylesheet" />
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.6.0/mapbox-gl.js"></script>
+<style>
+  :root{
+    --ink:#111A2B;
+    --ink-2:#1B2740;
+    --paper:#FBFAF7;
+    --mute:#8592AB;
+    --a:#5B4BE0;
+    --b:#E9A020;
+    --line:rgba(251,250,247,.10);
+    --rail-w: 330px;
+    --mono:"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    --display:"Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    font-family:var(--display);
+    background:var(--ink);
+    color:var(--paper);
+    overflow:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  #map{position:absolute;inset:0}
+  .mapboxgl-ctrl-bottom-right{margin-bottom:2px}
+
+  /* ---------- rail ---------- */
+  .rail{
+    position:absolute;
+    top:18px;left:18px;bottom:18px;
+    width:var(--rail-w);
+    display:flex;flex-direction:column;
+    background:rgba(17,26,43,.92);
+    backdrop-filter:blur(14px) saturate(1.2);
+    -webkit-backdrop-filter:blur(14px) saturate(1.2);
+    border:1px solid var(--line);
+    border-radius:16px;
+    box-shadow:0 18px 50px rgba(11,18,32,.28);
+    overflow:hidden;
+    z-index:5;
+  }
+  .rail__body{display:flex;flex-direction:column;min-height:0;flex:1}
+  .rail__head{padding:22px 22px 16px}
+  .eyebrow{
+    display:flex;align-items:center;gap:8px;
+    margin:0 0 14px;
+    font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--mute);
+  }
+  .dot{width:7px;height:7px;border-radius:50%;background:#3F4B63;flex:none;transition:background .3s}
+  .dot.on{background:#4ED8A0;box-shadow:0 0 0 3px rgba(78,216,160,.15)}
+  h1{
+    margin:0;
+    font-size:32px;line-height:1.02;font-weight:800;letter-spacing:-.035em;
+  }
+  .lede{margin:10px 0 0;font-size:13.5px;line-height:1.45;color:#B9C2D4;font-weight:500;max-width:26ch}
+
+  .roster{padding:4px 22px 18px;display:grid;gap:2px}
+  .row{
+    display:flex;align-items:center;gap:11px;
+    padding:9px 0;
+    border-top:1px solid var(--line);
+  }
+  .swatch{width:13px;height:13px;border-radius:3px;flex:none}
+  .row__name{font-size:14px;font-weight:600;letter-spacing:-.01em;flex:1}
+  .row__name .you{color:var(--mute);font-weight:500}
+  .row__n{font-family:var(--mono);font-size:13px;color:#C7CEDC}
+
+  .log{flex:1;min-height:0;display:flex;flex-direction:column;border-top:1px solid var(--line)}
+  .label{
+    margin:0;padding:16px 22px 12px;
+    font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--mute);font-weight:500;
+    display:flex;justify-content:space-between;align-items:baseline;
+  }
+  .label b{color:var(--paper);font-weight:500}
+  ul{list-style:none;margin:0;padding:0 22px 8px;overflow-y:auto;flex:1;scrollbar-width:thin}
+  li{
+    display:flex;align-items:center;gap:10px;
+    padding:7px 0;font-size:14px;font-weight:600;letter-spacing:-.01em;
+    border-bottom:1px solid rgba(251,250,247,.05);
+    animation:slide .35s cubic-bezier(.2,.8,.3,1) both;
+  }
+  li .code{
+    font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.06em;
+    padding:3px 5px;border-radius:4px;color:var(--ink);
+    background:linear-gradient(105deg,var(--a) 0 45%,var(--b) 55% 100%);
+    color:#fff;
+  }
+  @keyframes slide{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+  .empty{margin:0;padding:2px 22px 20px;color:var(--mute);font-size:13px;font-weight:500;line-height:1.5}
+
+  .rail__foot{padding:14px 22px 18px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:9px}
+  button{font-family:inherit;cursor:pointer}
+  .btn{
+    border:none;border-radius:9px;padding:11px 14px;
+    background:var(--paper);color:var(--ink);
+    font-size:13.5px;font-weight:700;letter-spacing:-.01em;
+    transition:transform .12s ease, opacity .12s ease;
+  }
+  .btn:hover{transform:translateY(-1px)}
+  .btn:active{transform:none}
+  .ghosts{display:flex;justify-content:space-between}
+  .ghost{
+    background:none;border:none;padding:2px 0;
+    color:var(--mute);font-size:12.5px;font-weight:500;
+  }
+  .ghost:hover{color:var(--paper)}
+  :focus-visible{outline:2px solid var(--b);outline-offset:2px;border-radius:4px}
+
+  .grip{display:none}
+
+  /* ---------- gate ---------- */
+  .gate{
+    position:absolute;inset:0;z-index:20;
+    background:rgba(17,26,43,.86);
+    backdrop-filter:blur(8px);
+    display:grid;place-items:center;padding:24px;
+  }
+  .gate[hidden]{display:none}
+  .card{
+    width:min(420px,100%);
+    background:var(--ink-2);border:1px solid var(--line);border-radius:18px;
+    padding:28px;
+  }
+  .card h2{margin:0 0 8px;font-size:26px;font-weight:800;letter-spacing:-.03em}
+  .card p{margin:0 0 22px;color:#B9C2D4;font-size:13.5px;line-height:1.5;font-weight:500}
+  .picks{display:grid;gap:10px}
+  .pick{
+    display:flex;align-items:center;gap:12px;
+    padding:14px 16px;border-radius:12px;
+    border:1px solid var(--line);background:rgba(251,250,247,.03);
+    color:var(--paper);font-size:15px;font-weight:600;letter-spacing:-.01em;text-align:left;
+    transition:border-color .15s, background .15s;
+  }
+  .pick:hover{background:rgba(251,250,247,.07);border-color:rgba(251,250,247,.25)}
+  .pick .swatch{width:16px;height:16px;border-radius:4px}
+  input[type=text]{
+    width:100%;padding:12px 14px;border-radius:10px;
+    border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--paper);
+    font-family:var(--mono);font-size:13px;margin-bottom:12px;
+  }
+
+  /* ---------- mobile ---------- */
+  @media (max-width:720px){
+    .rail{
+      top:auto;left:10px;right:10px;bottom:10px;width:auto;
+      max-height:min(62vh, 520px);
+      border-radius:18px;
+    }
+    .rail.collapsed .rail__body{display:none}
+    .grip{
+      display:flex;align-items:center;justify-content:space-between;gap:12px;
+      width:100%;padding:14px 18px;background:none;border:none;color:var(--paper);
+      font-family:var(--display);font-size:14px;font-weight:700;letter-spacing:-.01em;
+    }
+    .grip .n{font-family:var(--mono);font-size:12px;color:var(--mute);font-weight:500}
+    .rail__head{padding:0 18px 12px}
+    .rail__head h1{display:none}      /* the grip already says it */
+    .eyebrow{margin-bottom:10px}
+    .lede{font-size:13px;max-width:none}
+    .roster{padding:0 18px 12px}
+    .label,ul,.empty{padding-left:18px;padding-right:18px}
+    .rail__foot{padding:12px 18px 16px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation-duration:.001ms !important;transition-duration:.001ms !important}
+  }
+</style>
+</head>
+<body>
+
+<div id="map"></div>
+
+<aside class="rail collapsed" id="rail">
+  <button class="grip" id="grip" aria-expanded="false" aria-controls="railBody">
+    <span>Common Ground</span>
+    <span class="n" id="gripN">tap to open</span>
+  </button>
+  <div class="rail__body" id="railBody">
+    <header class="rail__head">
+      <p class="eyebrow"><span class="dot" id="live"></span><span id="roomLabel">board —</span></p>
+      <h1>Common Ground</h1>
+      <p class="lede">Click a country to say you'd go. Striped countries are the ones you both picked.</p>
+    </header>
+
+    <section class="roster">
+      <div class="row">
+        <span class="swatch" style="background:var(--a)"></span>
+        <span class="row__name" id="nameA">Traveller A</span>
+        <span class="row__n" id="countA">0</span>
+      </div>
+      <div class="row">
+        <span class="swatch" style="background:var(--b)"></span>
+        <span class="row__name" id="nameB">Traveller B</span>
+        <span class="row__n" id="countB">0</span>
+      </div>
+    </section>
+
+    <section class="log">
+      <h2 class="label">Both said yes <b id="matchN">0</b></h2>
+      <ul id="matches"></ul>
+      <p class="empty" id="empty">No overlap yet. Pick a few places and see what lands.</p>
+    </section>
+
+    <footer class="rail__foot">
+      <button class="btn" id="copy">Copy invite link</button>
+      <div class="ghosts">
+        <button class="ghost" id="clear">Clear my picks</button>
+        <button class="ghost" id="switch">Switch traveller</button>
+      </div>
+    </footer>
+  </div>
+</aside>
+
+<div class="gate" id="gate" hidden><div class="card" id="gateCard"></div></div>
+
+<script>
+(function () {
+  const A = '#5B4BE0', B = '#E9A020', INK = '#111A2B';
+  const SRC_LAYER = 'country_boundaries';
+  // One polygon per country: drop disputed areas and non-US worldviews.
+  const WORLDVIEW = ['all',
+    ['==', ['get', 'disputed'], 'false'],
+    ['any', ['==', 'all', ['get', 'worldview']], ['in', 'US', ['get', 'worldview']]]
+  ];
+
+  const $ = (id) => document.getElementById(id);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Used only when the page is opened without the server (file://, an artifact
+  // preview, any static host). Blank it out if you'd rather always be asked.
+  const FALLBACK_TOKEN = 'pk.eyJ1Ijoic2Vhbi1zdGFuZmllbGQiLCJhIjoiY2xlNHMwbm5kMDYyNTN1bzdqMjY2N3k5eiJ9.fQBlvOS7fKOau7kAwzRCRQ';
+
+  // Sandboxed frames throw on localStorage. Fall back to memory for the session.
+  const mem = {};
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch (_) { return k in mem ? mem[k] : null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (_) { mem[k] = v; } },
+    drop(k) { try { localStorage.removeItem(k); } catch (_) { delete mem[k]; } },
+  };
+
+  /* ---------- room + identity ---------- */
+  const url = new URL(location.href);
+  let room = (url.searchParams.get('room') || '').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32);
+  if (!room) {
+    room = Math.random().toString(36).slice(2, 8);
+    url.searchParams.set('room', room);
+    try { history.replaceState(null, '', url); } catch (_) { /* about:srcdoc, file://, etc. */ }
+  }
+  const KEY = 'cg:side:' + room;
+  let side = store.get(KEY);
+  $('roomLabel').textContent = 'board ' + room;
+
+  let state = { a: [], b: [], names: {} };
+  let map = null, ready = false, prevBoth = new Set(), first = true, solo = false;
+
+  /* ---------- gate: token, then identity ---------- */
+  const gate = $('gate'), card = $('gateCard');
+  function showGate(html) { card.innerHTML = html; gate.hidden = false; }
+  function hideGate() { gate.hidden = true; }
+
+  function askIdentity() {
+    showGate(`
+      <h2>Who's picking?</h2>
+      <p>Pick a side so your two colours don't collide. Send the other person the invite link and they take the other one.</p>
+      <div class="picks">
+        <button class="pick" data-side="a"><span class="swatch" style="background:${A}"></span>I'm Traveller A</button>
+        <button class="pick" data-side="b"><span class="swatch" style="background:${B}"></span>I'm Traveller B</button>
+      </div>`);
+    card.querySelectorAll('.pick').forEach((el) =>
+      el.addEventListener('click', () => {
+        side = el.dataset.side;
+        store.set(KEY, side);
+        hideGate();
+        paintRoster();
+      })
+    );
+  }
+
+  function askToken() {
+    showGate(`
+      <h2>Add a Mapbox token</h2>
+      <p>The map needs a public Mapbox access token (starts with <code>pk.</code>). It's stored in this browser only. To set it for everyone, run the server with MAPBOX_TOKEN.</p>
+      <input type="text" id="tok" placeholder="pk.eyJ1Ijoi…" autocomplete="off" spellcheck="false" />
+      <button class="btn" id="tokGo" style="width:100%">Load the map</button>`);
+    const go = () => {
+      const v = $('tok').value.trim();
+      if (!v) return;
+      store.set('cg:token', v);
+      hideGate();
+      buildMap(v);
+      if (!side) askIdentity();
+    };
+    $('tokGo').addEventListener('click', go);
+    $('tok').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    $('tok').focus();
+  }
+
+  /* ---------- map ---------- */
+  function stripes() {
+    const s = 32, c = document.createElement('canvas');
+    c.width = c.height = s;
+    const x = c.getContext('2d');
+    x.fillStyle = A; x.fillRect(0, 0, s, s);
+    x.strokeStyle = B; x.lineWidth = 9;
+    for (let i = -s; i < s * 2; i += 16) {
+      x.beginPath(); x.moveTo(i, 0); x.lineTo(i + s, s); x.stroke();
+    }
+    return x.getImageData(0, 0, s, s);
+  }
+
+  function buildMap(token) {
+    mapboxgl.accessToken = token;
+    map = new mapboxgl.Map({
+      container: 'map',
+      style: 'mapbox://styles/mapbox/light-v11',
+      center: [12, 26],
+      zoom: 1.55,
+      projection: 'mercator',
+      attributionControl: true,
+    });
+    map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), 'bottom-right');
+    map.on('error', (e) => {
+      const m = (e && e.error && e.error.message) || '';
+      if (/401|403|token/i.test(m)) {
+        store.drop('cg:token');
+        showGate(`<h2>That token didn't work</h2><p>Mapbox rejected it. Check the token is public (<code>pk.</code>) and that its URL restrictions allow this site.</p><button class="btn" id="again" style="width:100%">Try another token</button>`);
+        $('again').addEventListener('click', askToken);
+      }
+    });
+
+    map.on('load', () => {
+      map.addImage('both-stripes', stripes(), { pixelRatio: 2 });
+      map.addSource('countries', { type: 'vector', url: 'mapbox://mapbox.country-boundaries-v1' });
+
+      // Keep place labels above the fills.
+      const firstSymbol = (map.getStyle().layers.find((l) => l.type === 'symbol') || {}).id;
+
+      map.addLayer({
+        id: 'picks', type: 'fill', source: 'countries', 'source-layer': SRC_LAYER,
+        filter: WORLDVIEW,
+        paint: { 'fill-color': 'rgba(0,0,0,0)', 'fill-opacity': 0.55 }
+      }, firstSymbol);
+
+      map.addLayer({
+        id: 'picks-both', type: 'fill', source: 'countries', 'source-layer': SRC_LAYER,
+        filter: ['all', WORLDVIEW, ['in', ['get', 'iso_3166_1'], ['literal', []]]],
+        paint: { 'fill-pattern': 'both-stripes', 'fill-opacity': 0.72 }
+      }, firstSymbol);
+
+      map.addLayer({
+        id: 'picks-line', type: 'line', source: 'countries', 'source-layer': SRC_LAYER,
+        filter: ['all', WORLDVIEW, ['in', ['get', 'iso_3166_1'], ['literal', []]]],
+        paint: { 'line-color': INK, 'line-width': 1, 'line-opacity': 0.45 }
+      }, firstSymbol);
+
+      map.addLayer({
+        id: 'hover', type: 'line', source: 'countries', 'source-layer': SRC_LAYER,
+        filter: ['==', ['get', 'iso_3166_1'], ''],
+        paint: { 'line-color': INK, 'line-width': 1.4, 'line-dasharray': [2, 2] }
+      }, firstSymbol);
+
+      map.addLayer({
+        id: 'flash', type: 'line', source: 'countries', 'source-layer': SRC_LAYER,
+        filter: ['==', ['get', 'iso_3166_1'], ''],
+        paint: { 'line-color': INK, 'line-width': 0, 'line-opacity': 0.9 }
+      }, firstSymbol);
+
+      map.on('mousemove', 'picks', (e) => {
+        map.getCanvas().style.cursor = 'pointer';
+        map.setFilter('hover', ['==', ['get', 'iso_3166_1'], e.features[0].properties.iso_3166_1]);
+      });
+      map.on('mouseleave', 'picks', () => {
+        map.getCanvas().style.cursor = '';
+        map.setFilter('hover', ['==', ['get', 'iso_3166_1'], '']);
+      });
+      map.on('click', 'picks', (e) => {
+        const p = e.features[0].properties;
+        toggle(p.iso_3166_1, p.name_en || p.name);
+      });
+
+      ready = true;
+      draw();
+    });
+  }
+
+  /* ---------- state ---------- */
+  function split() {
+    const b = new Set(state.b);
+    const both = state.a.filter((c) => b.has(c));
+    const bothSet = new Set(both);
+    return {
+      both,
+      aOnly: state.a.filter((c) => !bothSet.has(c)),
+      bOnly: state.b.filter((c) => !bothSet.has(c)),
+    };
+  }
+
+  function draw() {
+    const { both, aOnly, bOnly } = split();
+    if (ready) {
+      map.setPaintProperty('picks', 'fill-color', ['case',
+        ['in', ['get', 'iso_3166_1'], ['literal', aOnly]], A,
+        ['in', ['get', 'iso_3166_1'], ['literal', bOnly]], B,
+        'rgba(0,0,0,0)']);
+      map.setFilter('picks-both', ['all', WORLDVIEW, ['in', ['get', 'iso_3166_1'], ['literal', both]]]);
+      map.setFilter('picks-line', ['all', WORLDVIEW,
+        ['in', ['get', 'iso_3166_1'], ['literal', aOnly.concat(bOnly, both)]]]);
+
+      const fresh = both.filter((c) => !prevBoth.has(c));
+      if (fresh.length && !first && !reduced) flash(fresh);
+      prevBoth = new Set(both);
+      first = false;
+    }
+
+    $('countA').textContent = state.a.length;
+    $('countB').textContent = state.b.length;
+    $('matchN').textContent = both.length;
+    $('gripN').textContent = both.length ? both.length + ' in common' : 'tap to open';
+    $('empty').hidden = both.length > 0;
+
+    const list = $('matches');
+    list.innerHTML = '';
+    both
+      .map((c) => ({ c, n: state.names[c] || c }))
+      .sort((x, y) => x.n.localeCompare(y.n))
+      .forEach(({ c, n }) => {
+        const li = document.createElement('li');
+        li.innerHTML = `<span class="code">${c}</span><span>${n}</span>`;
+        list.appendChild(li);
+      });
+  }
+
+  function flash(codes) {
+    map.setFilter('flash', ['in', ['get', 'iso_3166_1'], ['literal', codes]]);
+    const t0 = performance.now(), dur = 850;
+    (function step(t) {
+      const k = Math.min(1, (t - t0) / dur);
+      map.setPaintProperty('flash', 'line-width', 10 * (1 - k));
+      map.setPaintProperty('flash', 'line-opacity', 0.9 * (1 - k));
+      if (k < 1) requestAnimationFrame(step);
+      else map.setFilter('flash', ['==', ['get', 'iso_3166_1'], '']);
+    })(t0);
+  }
+
+  function toggle(code, name) {
+    if (!side) return askIdentity();
+    const mine = state[side];
+    const i = mine.indexOf(code);
+    if (i >= 0) mine.splice(i, 1); else mine.push(code);   // optimistic
+    if (name) state.names[code] = name;
+    draw();
+    if (solo) return;
+    fetch('/api/toggle?room=' + room, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ side, code, name }),
+    }).catch(() => {});
+  }
+
+  function paintRoster() {
+    $('nameA').innerHTML = 'Traveller A' + (side === 'a' ? ' <span class="you">— you</span>' : '');
+    $('nameB').innerHTML = 'Traveller B' + (side === 'b' ? ' <span class="you">— you</span>' : '');
+  }
+
+  /* ---------- live sync ---------- */
+  function connect() {
+    let es;
+    try { es = new EventSource('/api/events?room=' + room); }
+    catch (_) { return goSolo(); }
+    es.onmessage = (e) => {
+      $('live').classList.add('on');
+      state = JSON.parse(e.data);
+      draw();
+    };
+    es.onerror = () => $('live').classList.remove('on');
+  }
+
+  // No server behind the page: everything still works, it just isn't shared.
+  function goSolo() {
+    solo = true;
+    $('roomLabel').textContent = 'solo — picks stay on this screen';
+    $('copy').hidden = true;
+  }
+
+  /* ---------- controls ---------- */
+  $('copy').addEventListener('click', async (e) => {
+    try { await navigator.clipboard.writeText(location.href); } catch (_) {}
+    e.target.textContent = 'Link copied';
+    setTimeout(() => (e.target.textContent = 'Copy invite link'), 1600);
+  });
+  $('clear').addEventListener('click', () => {
+    if (!side) return askIdentity();
+    state[side] = [];
+    draw();
+    if (solo) return;
+    fetch('/api/clear?room=' + room, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ side }),
+    }).catch(() => {});
+  });
+  $('switch').addEventListener('click', askIdentity);
+  $('grip').addEventListener('click', () => {
+    const r = $('rail'), open = r.classList.toggle('collapsed');
+    $('grip').setAttribute('aria-expanded', String(!open));
+  });
+  if (innerWidth > 720) $('rail').classList.remove('collapsed');
+
+  /* ---------- boot ---------- */
+  paintRoster();
+  fetch('/api/config')
+    .then((r) => (r.ok ? r.json() : Promise.reject()))
+    .catch(() => { goSolo(); return {}; })
+    .then((cfg) => {
+      const token = cfg.token || store.get('cg:token') || FALLBACK_TOKEN;
+      if (!token) return askToken();
+      buildMap(token);
+      if (!solo) connect();
+      if (!side) askIdentity();
+    });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "name": "common-ground",
+  "version": "1.0.0",
+  "description": "Two people click countries on a shared map. The overlap is where you go.",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" }
+}
