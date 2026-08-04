@@ -2,8 +2,7 @@
 
 Two people open the same link and mark up a world map. Click a country once for "I'd go",
 twice for "I've already been", a third time to clear it. Countries you both want turn
-striped, and anywhere one of you has already been is called out so the other stops
-suggesting it. Picks are stored as a plain JSON file per board.
+green. Picks are stored as a plain JSON file per board.
 
 No dependencies, no database, no build step.
 
@@ -70,9 +69,7 @@ keeps the traveller's display name.
 Countries come from the `mapbox.country-boundaries-v1` tileset, filtered to the US worldview
 with disputed areas dropped so each country is a single polygon.
 
-Each traveller has two shades of one colour: a light one for places they'd go and a dark one
-for places they've been. Where both travellers have marked the same country the fill is a
-canvas-generated stripe pattern of their two inks rather than a third colour — the inks
-literally sitting on top of each other. That gives four striped combinations: both light
-(you both want it), both dark (you've both been), and the two mixes where one of you wants
-somewhere the other has already seen.
+Traveller A is light/dark blue, Traveller B is yellow/orange — light for places they'd go,
+dark for places they've been. Countries you both want turn a solid green. Other overlaps
+(both visited, or one wants somewhere the other has been) keep a canvas-generated stripe
+of the two inks.

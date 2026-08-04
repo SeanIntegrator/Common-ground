@@ -15,13 +15,14 @@
     --ink-2:#1B2740;
     --paper:#FBFAF7;
     --mute:#8592AB;
-    --a:#5B4BE0;
+    --a:#2F7FD1;
     --b:#E9A020;
     /* Lighter shade = would go, darker shade = already been. */
-    --a-yes:#8577F5;
-    --a-no:#2B2178;
-    --b-yes:#F5C56E;
-    --b-no:#8A5407;
+    --a-yes:#6BA8E5;
+    --a-no:#1B4F8A;
+    --b-yes:#F0C94A;
+    --b-no:#E07A2F;
+    --both:#4CAF6A;
     --line:rgba(251,250,247,.10);
     --rail-w: 330px;
     --mono:"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -96,7 +97,6 @@
     display:flex;justify-content:space-between;align-items:baseline;
   }
   .label b{color:var(--paper);font-weight:500}
-  .label--split{border-top:1px solid var(--line);margin-top:4px}
   ul{list-style:none;margin:0;padding:0 22px 8px;overflow-y:auto;flex:1;scrollbar-width:thin}
   li{
     display:flex;align-items:center;gap:10px;
@@ -106,20 +106,17 @@
   }
   li .code{
     font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.06em;
-    padding:3px 5px;border-radius:4px;color:var(--ink);
-    background:linear-gradient(105deg,var(--a) 0 45%,var(--b) 55% 100%);
-    color:#fff;
-  }
-  li.been .code{background:linear-gradient(105deg,var(--a-no) 0 45%,var(--b-no) 55% 100%)}
-  li .who{
-    margin-left:auto;
-    font-family:var(--mono);font-size:10.5px;font-weight:500;
-    color:var(--mute);white-space:nowrap;
+    padding:3px 5px;border-radius:4px;
+    background:var(--both);color:#fff;
   }
   @keyframes slide{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
-  .empty{margin:0;padding:2px 22px 20px;color:var(--mute);font-size:13px;font-weight:500;line-height:1.5}
+  .empty{margin:0;padding:2px 22px 8px;color:var(--mute);font-size:13px;font-weight:500;line-height:1.5}
+  .log__foot{
+    margin-top:auto;padding:14px 22px 4px;
+    border-top:1px solid var(--line);
+  }
 
-  .rail__foot{padding:14px 22px 18px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:9px}
+  .rail__foot{padding:10px 22px 18px;display:flex;flex-direction:column;gap:9px}
   button{font-family:inherit;cursor:pointer}
   .btn{
     border:none;border-radius:9px;padding:11px 14px;
@@ -129,7 +126,6 @@
   }
   .btn:hover{transform:translateY(-1px)}
   .btn:active{transform:none}
-  .ghosts{display:flex;justify-content:space-between}
   .ghost{
     background:none;border:none;padding:2px 0;
     color:var(--mute);font-size:12.5px;font-weight:500;
@@ -195,8 +191,8 @@
     .eyebrow{margin-bottom:10px}
     .lede{font-size:13px;max-width:none}
     .roster{padding:0 18px 12px}
-    .label,ul,.empty{padding-left:18px;padding-right:18px}
-    .rail__foot{padding:12px 18px 16px}
+    .label,ul,.empty,.log__foot{padding-left:18px;padding-right:18px}
+    .rail__foot{padding:8px 18px 16px}
   }
   @media (prefers-reduced-motion:reduce){
     *{animation-duration:.001ms !important;transition-duration:.001ms !important}
@@ -230,25 +226,20 @@
         <span class="tally" title="Would go"><i class="swatch" style="background:var(--b-yes)"></i><b id="countB">0</b></span>
         <span class="tally" title="Already been"><i class="swatch" style="background:var(--b-no)"></i><b id="countBNo">0</b></span>
       </div>
-      <p class="key">Lighter fill is somewhere you'd go, darker is somewhere you've been. Countries you've both marked come out striped.</p>
+      <p class="key">Lighter fill is somewhere you'd go, darker is somewhere you've been. Countries you both want turn green.</p>
     </section>
 
     <section class="log">
       <h2 class="label">Both said yes <b id="matchN">0</b></h2>
       <ul id="matches"></ul>
       <p class="empty" id="empty">No overlap yet. Pick a few places and see what lands.</p>
-
-      <h2 class="label label--split">One of you has been <b id="clashN">0</b></h2>
-      <ul id="clashes"></ul>
-      <p class="empty" id="clashEmpty">Nothing to rule out yet.</p>
+      <div class="log__foot">
+        <button class="ghost" id="clear">Clear my picks</button>
+      </div>
     </section>
 
     <footer class="rail__foot">
       <button class="btn" id="copy">Copy invite link</button>
-      <div class="ghosts">
-        <button class="ghost" id="clear">Clear my picks</button>
-        <button class="ghost" id="switch">Switch traveller</button>
-      </div>
     </footer>
   </div>
 </aside>
@@ -257,11 +248,11 @@
 
 <script>
 (function () {
-  const A = '#5B4BE0', B = '#E9A020', INK = '#111A2B';
-  // Keep these in step with --a-yes/--a-no/--b-yes/--b-no in the stylesheet.
+  const A = '#2F7FD1', B = '#E9A020', BOTH = '#4CAF6A', INK = '#111A2B';
+  // Keep these in step with the CSS variables in the stylesheet.
   const SHADE = {
-    a: { yes: '#8577F5', no: '#2B2178' },
-    b: { yes: '#F5C56E', no: '#8A5407' },
+    a: { yes: '#6BA8E5', no: '#1B4F8A' },
+    b: { yes: '#F0C94A', no: '#E07A2F' },
   };
   const SRC_LAYER = 'country_boundaries';
   // One polygon per country: drop disputed areas and non-US worldviews.
@@ -415,10 +406,9 @@
     return x.getImageData(0, 0, s, s);
   }
 
-  // Where both travellers have marked a country: layer id, stripe image, the
-  // bucket from classify() that feeds it, and how solid the fill sits.
+  // Mixed / both-visited overlaps stay striped. Both-yes is a solid green fill
+  // on the main picks layer instead — success should read at a glance.
   const OVERLAPS = [
-    ['both-yes', [SHADE.a.yes, SHADE.b.yes], 'bothYes', 0.72],
     ['both-no', [SHADE.a.no, SHADE.b.no], 'bothNo', 0.85],
     ['a-yes-b-no', [SHADE.a.yes, SHADE.b.no], 'aYesBNo', 0.8],
     ['a-no-b-yes', [SHADE.a.no, SHADE.b.yes], 'aNoBYes', 0.8],
@@ -482,7 +472,7 @@
       map.addLayer({
         id: 'flash', type: 'line', source: 'countries', 'source-layer': SRC_LAYER,
         filter: ['==', ['get', 'iso_3166_1'], ''],
-        paint: { 'line-color': INK, 'line-width': 0, 'line-opacity': 0.9 }
+        paint: { 'line-color': BOTH, 'line-width': 0, 'line-opacity': 0.9 }
       }, firstSymbol);
 
       map.on('mousemove', 'picks', (e) => {
@@ -538,11 +528,9 @@
   function fill(id, rows) {
     const list = $(id);
     list.innerHTML = '';
-    for (const { c, n, who } of rows) {
+    for (const { c, n } of rows) {
       const li = document.createElement('li');
-      if (who) li.className = 'been';
-      li.innerHTML = `<span class="code">${c}</span><span>${n}</span>` +
-        (who ? `<span class="who">${who}</span>` : '');
+      li.innerHTML = `<span class="code">${c}</span><span>${n}</span>`;
       list.appendChild(li);
     }
   }
@@ -551,14 +539,18 @@
     const g = classify();
     if (ready) {
       map.setPaintProperty('picks', 'fill-color', ['case',
+        ['in', ['get', 'iso_3166_1'], ['literal', g.bothYes]], BOTH,
         ['in', ['get', 'iso_3166_1'], ['literal', g.aYes]], SHADE.a.yes,
         ['in', ['get', 'iso_3166_1'], ['literal', g.aNo]], SHADE.a.no,
         ['in', ['get', 'iso_3166_1'], ['literal', g.bYes]], SHADE.b.yes,
         ['in', ['get', 'iso_3166_1'], ['literal', g.bNo]], SHADE.b.no,
         'rgba(0,0,0,0)']);
-      // Visited countries sit heavier so the dark inks still read as dark.
+      // Visited countries sit heavier so the dark inks still read as dark;
+      // mutual yes gets a touch more weight so the green lands as success.
       map.setPaintProperty('picks', 'fill-opacity', ['case',
-        ['in', ['get', 'iso_3166_1'], ['literal', g.aNo.concat(g.bNo)]], 0.8, 0.55]);
+        ['in', ['get', 'iso_3166_1'], ['literal', g.bothYes]], 0.7,
+        ['in', ['get', 'iso_3166_1'], ['literal', g.aNo.concat(g.bNo)]], 0.8,
+        0.55]);
       for (const [id, , bucket] of OVERLAPS) {
         map.setFilter('picks-' + id, ['all', WORLDVIEW,
           ['in', ['get', 'iso_3166_1'], ['literal', g[bucket]]]]);
@@ -581,19 +573,6 @@
     $('gripN').textContent = g.bothYes.length ? g.bothYes.length + ' in common' : 'tap to open';
     $('empty').hidden = g.bothYes.length > 0;
     fill('matches', named(g.bothYes));
-
-    // One wants to go, the other has already been — the ones to stop suggesting.
-    const been = (s) => {
-      if (side) return side === s ? "you've been" : "they've been";
-      const n = (state.travellers && state.travellers[s]) || '';
-      return n ? n + " has been" : "Traveller " + s.toUpperCase() + " has been";
-    };
-    const clashes = named(g.aYesBNo).map((r) => ({ ...r, who: been('b') }))
-      .concat(named(g.aNoBYes).map((r) => ({ ...r, who: been('a') })))
-      .sort((x, y) => x.n.localeCompare(y.n));
-    $('clashN').textContent = clashes.length;
-    $('clashEmpty').hidden = clashes.length > 0;
-    fill('clashes', clashes);
   }
 
   function flash(codes) {
@@ -676,7 +655,6 @@
       body: JSON.stringify({ side }),
     }).catch(() => {});
   });
-  $('switch').addEventListener('click', askIdentity);
   $('grip').addEventListener('click', () => {
     const r = $('rail'), open = r.classList.toggle('collapsed');
     $('grip').setAttribute('aria-expanded', String(!open));
