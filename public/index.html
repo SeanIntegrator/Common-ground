@@ -17,6 +17,11 @@
     --mute:#8592AB;
     --a:#5B4BE0;
     --b:#E9A020;
+    /* Lighter shade = would go, darker shade = already been. */
+    --a-yes:#8577F5;
+    --a-no:#2B2178;
+    --b-yes:#F5C56E;
+    --b-no:#8A5407;
     --line:rgba(251,250,247,.10);
     --rail-w: 330px;
     --mono:"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -75,6 +80,13 @@
   .row__name{font-size:14px;font-weight:600;letter-spacing:-.01em;flex:1}
   .row__name .you{color:var(--mute);font-weight:500}
   .row__n{font-family:var(--mono);font-size:13px;color:#C7CEDC}
+  .tally{display:flex;align-items:center;gap:6px;min-width:40px;justify-content:flex-end}
+  .tally .swatch{width:11px;height:11px}
+  .tally b{font-family:var(--mono);font-size:13px;color:#C7CEDC;font-weight:500}
+  .key{
+    margin:0;padding:11px 0 0;border-top:1px solid var(--line);
+    color:var(--mute);font-size:12px;line-height:1.5;font-weight:500;
+  }
 
   .log{flex:1;min-height:0;display:flex;flex-direction:column;border-top:1px solid var(--line)}
   .label{
@@ -84,6 +96,7 @@
     display:flex;justify-content:space-between;align-items:baseline;
   }
   .label b{color:var(--paper);font-weight:500}
+  .label--split{border-top:1px solid var(--line);margin-top:4px}
   ul{list-style:none;margin:0;padding:0 22px 8px;overflow-y:auto;flex:1;scrollbar-width:thin}
   li{
     display:flex;align-items:center;gap:10px;
@@ -96,6 +109,12 @@
     padding:3px 5px;border-radius:4px;color:var(--ink);
     background:linear-gradient(105deg,var(--a) 0 45%,var(--b) 55% 100%);
     color:#fff;
+  }
+  li.been .code{background:linear-gradient(105deg,var(--a-no) 0 45%,var(--b-no) 55% 100%)}
+  li .who{
+    margin-left:auto;
+    font-family:var(--mono);font-size:10.5px;font-weight:500;
+    color:var(--mute);white-space:nowrap;
   }
   @keyframes slide{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
   .empty{margin:0;padding:2px 22px 20px;color:var(--mute);font-size:13px;font-weight:500;line-height:1.5}
@@ -144,7 +163,13 @@
     transition:border-color .15s, background .15s;
   }
   .pick:hover{background:rgba(251,250,247,.07);border-color:rgba(251,250,247,.25)}
-  .pick .swatch{width:16px;height:16px;border-radius:4px}
+  .pick .swatch{width:16px;height:16px;border-radius:4px;flex:none}
+  .pick__text{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .pick__text strong{font-weight:700;letter-spacing:-.01em}
+  .pick__text em{font-style:normal;font-size:12px;font-weight:500;color:var(--mute)}
+  .pick.open{border-color:rgba(251,250,247,.28);background:rgba(251,250,247,.06)}
+  .pick.taken{opacity:.72}
+  .gate-err{margin:-6px 0 12px;color:#F0A8A0;font-size:12.5px;font-weight:500;min-height:1.2em}
   input[type=text]{
     width:100%;padding:12px 14px;border-radius:10px;
     border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--paper);
@@ -191,26 +216,31 @@
     <header class="rail__head">
       <p class="eyebrow"><span class="dot" id="live"></span><span id="roomLabel">board —</span></p>
       <h1>Common Ground</h1>
-      <p class="lede">Click a country to say you'd go. Striped countries are the ones you both picked.</p>
+      <p class="lede">Click a country once if you'd go, twice if you've already been. Click again to clear it.</p>
     </header>
 
     <section class="roster">
       <div class="row">
-        <span class="swatch" style="background:var(--a)"></span>
         <span class="row__name" id="nameA">Traveller A</span>
-        <span class="row__n" id="countA">0</span>
+        <span class="tally" title="Would go"><i class="swatch" style="background:var(--a-yes)"></i><b id="countA">0</b></span>
+        <span class="tally" title="Already been"><i class="swatch" style="background:var(--a-no)"></i><b id="countANo">0</b></span>
       </div>
       <div class="row">
-        <span class="swatch" style="background:var(--b)"></span>
         <span class="row__name" id="nameB">Traveller B</span>
-        <span class="row__n" id="countB">0</span>
+        <span class="tally" title="Would go"><i class="swatch" style="background:var(--b-yes)"></i><b id="countB">0</b></span>
+        <span class="tally" title="Already been"><i class="swatch" style="background:var(--b-no)"></i><b id="countBNo">0</b></span>
       </div>
+      <p class="key">Lighter fill is somewhere you'd go, darker is somewhere you've been. Countries you've both marked come out striped.</p>
     </section>
 
     <section class="log">
       <h2 class="label">Both said yes <b id="matchN">0</b></h2>
       <ul id="matches"></ul>
       <p class="empty" id="empty">No overlap yet. Pick a few places and see what lands.</p>
+
+      <h2 class="label label--split">One of you has been <b id="clashN">0</b></h2>
+      <ul id="clashes"></ul>
+      <p class="empty" id="clashEmpty">Nothing to rule out yet.</p>
     </section>
 
     <footer class="rail__foot">
@@ -228,6 +258,11 @@
 <script>
 (function () {
   const A = '#5B4BE0', B = '#E9A020', INK = '#111A2B';
+  // Keep these in step with --a-yes/--a-no/--b-yes/--b-no in the stylesheet.
+  const SHADE = {
+    a: { yes: '#8577F5', no: '#2B2178' },
+    b: { yes: '#F5C56E', no: '#8A5407' },
+  };
   const SRC_LAYER = 'country_boundaries';
   // One polygon per country: drop disputed areas and non-US worldviews.
   const WORLDVIEW = ['all',
@@ -259,31 +294,90 @@
     try { history.replaceState(null, '', url); } catch (_) { /* about:srcdoc, file://, etc. */ }
   }
   const KEY = 'cg:side:' + room;
+  const NAME_KEY = 'cg:name:' + room;
   let side = store.get(KEY);
   $('roomLabel').textContent = 'board ' + room;
 
-  let state = { a: [], b: [], names: {} };
+  const emptySide = () => ({ yes: [], no: [] });
+  const emptyTravellers = () => ({ a: '', b: '' });
+  const readSide = (v) =>
+    Array.isArray(v) ? { yes: v.slice(), no: [] }   // rooms saved before visited lists
+      : { yes: (v && v.yes) || [], no: (v && v.no) || [] };
+  const readTravellers = (v) => ({
+    a: String((v && v.a) || '').trim().slice(0, 40),
+    b: String((v && v.b) || '').trim().slice(0, 40),
+  });
+  const readState = (raw) => ({
+    a: readSide(raw && raw.a),
+    b: readSide(raw && raw.b),
+    names: (raw && raw.names) || {},
+    travellers: readTravellers(raw && raw.travellers),
+  });
+  const esc = (s) => String(s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+  let state = { a: emptySide(), b: emptySide(), names: {}, travellers: emptyTravellers() };
   let map = null, ready = false, prevBoth = new Set(), first = true, solo = false;
+  let askingIdentity = false;
 
   /* ---------- gate: token, then identity ---------- */
   const gate = $('gate'), card = $('gateCard');
   function showGate(html) { card.innerHTML = html; gate.hidden = false; }
-  function hideGate() { gate.hidden = true; }
+  function hideGate() { askingIdentity = false; gate.hidden = true; }
+
+  function pickLabel(s, claimed) {
+    const letter = s.toUpperCase();
+    if (claimed) {
+      return `<strong>${esc(claimed)}</strong><em>Traveller ${letter} · already here</em>`;
+    }
+    return `<strong>I'm Traveller ${letter}</strong><em>open — pick this side</em>`;
+  }
 
   function askIdentity() {
+    askingIdentity = true;
+    const typed = ($('who') && $('who').value) || store.get(NAME_KEY) || '';
+    const t = state.travellers || emptyTravellers();
     showGate(`
       <h2>Who's picking?</h2>
-      <p>Pick a side so your two colours don't collide. Send the other person the invite link and they take the other one.</p>
+      <p>Type your name, then pick a side. If one already has a name, take the open one.</p>
+      <input type="text" id="who" placeholder="Your name" autocomplete="name" spellcheck="false" maxlength="40" />
+      <p class="gate-err" id="whoErr"></p>
       <div class="picks">
-        <button class="pick" data-side="a"><span class="swatch" style="background:${A}"></span>I'm Traveller A</button>
-        <button class="pick" data-side="b"><span class="swatch" style="background:${B}"></span>I'm Traveller B</button>
+        <button class="pick ${t.a ? 'taken' : 'open'}" data-side="a">
+          <span class="swatch" style="background:${A}"></span>
+          <span class="pick__text">${pickLabel('a', t.a)}</span>
+        </button>
+        <button class="pick ${t.b ? 'taken' : 'open'}" data-side="b">
+          <span class="swatch" style="background:${B}"></span>
+          <span class="pick__text">${pickLabel('b', t.b)}</span>
+        </button>
       </div>`);
+    const who = $('who');
+    who.value = typed;
+    who.focus();
     card.querySelectorAll('.pick').forEach((el) =>
       el.addEventListener('click', () => {
+        const name = who.value.trim().replace(/\s+/g, ' ').slice(0, 40);
+        if (!name) {
+          $('whoErr').textContent = 'Add your name first.';
+          who.focus();
+          return;
+        }
         side = el.dataset.side;
         store.set(KEY, side);
+        store.set(NAME_KEY, name);
+        state.travellers[side] = name;
         hideGate();
         paintRoster();
+        draw();   // the "you've been" labels depend on which side you are
+        if (!solo) {
+          fetch('/api/claim?room=' + room, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ side, name }),
+          }).catch(() => {});
+        }
       })
     );
   }
@@ -308,17 +402,27 @@
   }
 
   /* ---------- map ---------- */
-  function stripes() {
+  // A's ink underneath, B's ink striped over the top.
+  function stripes(under, over) {
     const s = 32, c = document.createElement('canvas');
     c.width = c.height = s;
     const x = c.getContext('2d');
-    x.fillStyle = A; x.fillRect(0, 0, s, s);
-    x.strokeStyle = B; x.lineWidth = 9;
+    x.fillStyle = under; x.fillRect(0, 0, s, s);
+    x.strokeStyle = over; x.lineWidth = 9;
     for (let i = -s; i < s * 2; i += 16) {
       x.beginPath(); x.moveTo(i, 0); x.lineTo(i + s, s); x.stroke();
     }
     return x.getImageData(0, 0, s, s);
   }
+
+  // Where both travellers have marked a country: layer id, stripe image, the
+  // bucket from classify() that feeds it, and how solid the fill sits.
+  const OVERLAPS = [
+    ['both-yes', [SHADE.a.yes, SHADE.b.yes], 'bothYes', 0.72],
+    ['both-no', [SHADE.a.no, SHADE.b.no], 'bothNo', 0.85],
+    ['a-yes-b-no', [SHADE.a.yes, SHADE.b.no], 'aYesBNo', 0.8],
+    ['a-no-b-yes', [SHADE.a.no, SHADE.b.yes], 'aNoBYes', 0.8],
+  ];
 
   function buildMap(token) {
     mapboxgl.accessToken = token;
@@ -341,7 +445,9 @@
     });
 
     map.on('load', () => {
-      map.addImage('both-stripes', stripes(), { pixelRatio: 2 });
+      for (const [id, [under, over]] of OVERLAPS) {
+        map.addImage(id + '-stripes', stripes(under, over), { pixelRatio: 2 });
+      }
       map.addSource('countries', { type: 'vector', url: 'mapbox://mapbox.country-boundaries-v1' });
 
       // Keep place labels above the fills.
@@ -353,11 +459,13 @@
         paint: { 'fill-color': 'rgba(0,0,0,0)', 'fill-opacity': 0.55 }
       }, firstSymbol);
 
-      map.addLayer({
-        id: 'picks-both', type: 'fill', source: 'countries', 'source-layer': SRC_LAYER,
-        filter: ['all', WORLDVIEW, ['in', ['get', 'iso_3166_1'], ['literal', []]]],
-        paint: { 'fill-pattern': 'both-stripes', 'fill-opacity': 0.72 }
-      }, firstSymbol);
+      for (const [id, , , opacity] of OVERLAPS) {
+        map.addLayer({
+          id: 'picks-' + id, type: 'fill', source: 'countries', 'source-layer': SRC_LAYER,
+          filter: ['all', WORLDVIEW, ['in', ['get', 'iso_3166_1'], ['literal', []]]],
+          paint: { 'fill-pattern': id + '-stripes', 'fill-opacity': opacity }
+        }, firstSymbol);
+      }
 
       map.addLayer({
         id: 'picks-line', type: 'line', source: 'countries', 'source-layer': SRC_LAYER,
@@ -387,7 +495,7 @@
       });
       map.on('click', 'picks', (e) => {
         const p = e.features[0].properties;
-        toggle(p.iso_3166_1, p.name_en || p.name);
+        cycle(p.iso_3166_1, p.name_en || p.name);
       });
 
       ready = true;
@@ -396,50 +504,96 @@
   }
 
   /* ---------- state ---------- */
-  function split() {
-    const b = new Set(state.b);
-    const both = state.a.filter((c) => b.has(c));
-    const bothSet = new Set(both);
-    return {
-      both,
-      aOnly: state.a.filter((c) => !bothSet.has(c)),
-      bOnly: state.b.filter((c) => !bothSet.has(c)),
+  // Sort every marked country into one bucket: either a single traveller has an
+  // opinion on it (aYes, aNo, bYes, bNo) or both do (the striped combinations).
+  function classify() {
+    const marks = {
+      a: { yes: new Set(state.a.yes), no: new Set(state.a.no) },
+      b: { yes: new Set(state.b.yes), no: new Set(state.b.no) },
     };
+    const markOf = (s, c) => (marks[s].no.has(c) ? 'no' : marks[s].yes.has(c) ? 'yes' : null);
+
+    const out = {
+      aYes: [], aNo: [], bYes: [], bNo: [],
+      bothYes: [], bothNo: [], aYesBNo: [], aNoBYes: [], all: [],
+    };
+    const codes = new Set([...marks.a.yes, ...marks.a.no, ...marks.b.yes, ...marks.b.no]);
+    for (const c of codes) {
+      const x = markOf('a', c), y = markOf('b', c);
+      out.all.push(c);
+      if (!y) out[x === 'yes' ? 'aYes' : 'aNo'].push(c);
+      else if (!x) out[y === 'yes' ? 'bYes' : 'bNo'].push(c);
+      else if (x === y) out[x === 'yes' ? 'bothYes' : 'bothNo'].push(c);
+      else out[x === 'yes' ? 'aYesBNo' : 'aNoBYes'].push(c);
+    }
+    return out;
+  }
+
+  function named(codes) {
+    return codes
+      .map((c) => ({ c, n: state.names[c] || c }))
+      .sort((x, y) => x.n.localeCompare(y.n));
+  }
+
+  function fill(id, rows) {
+    const list = $(id);
+    list.innerHTML = '';
+    for (const { c, n, who } of rows) {
+      const li = document.createElement('li');
+      if (who) li.className = 'been';
+      li.innerHTML = `<span class="code">${c}</span><span>${n}</span>` +
+        (who ? `<span class="who">${who}</span>` : '');
+      list.appendChild(li);
+    }
   }
 
   function draw() {
-    const { both, aOnly, bOnly } = split();
+    const g = classify();
     if (ready) {
       map.setPaintProperty('picks', 'fill-color', ['case',
-        ['in', ['get', 'iso_3166_1'], ['literal', aOnly]], A,
-        ['in', ['get', 'iso_3166_1'], ['literal', bOnly]], B,
+        ['in', ['get', 'iso_3166_1'], ['literal', g.aYes]], SHADE.a.yes,
+        ['in', ['get', 'iso_3166_1'], ['literal', g.aNo]], SHADE.a.no,
+        ['in', ['get', 'iso_3166_1'], ['literal', g.bYes]], SHADE.b.yes,
+        ['in', ['get', 'iso_3166_1'], ['literal', g.bNo]], SHADE.b.no,
         'rgba(0,0,0,0)']);
-      map.setFilter('picks-both', ['all', WORLDVIEW, ['in', ['get', 'iso_3166_1'], ['literal', both]]]);
+      // Visited countries sit heavier so the dark inks still read as dark.
+      map.setPaintProperty('picks', 'fill-opacity', ['case',
+        ['in', ['get', 'iso_3166_1'], ['literal', g.aNo.concat(g.bNo)]], 0.8, 0.55]);
+      for (const [id, , bucket] of OVERLAPS) {
+        map.setFilter('picks-' + id, ['all', WORLDVIEW,
+          ['in', ['get', 'iso_3166_1'], ['literal', g[bucket]]]]);
+      }
       map.setFilter('picks-line', ['all', WORLDVIEW,
-        ['in', ['get', 'iso_3166_1'], ['literal', aOnly.concat(bOnly, both)]]]);
+        ['in', ['get', 'iso_3166_1'], ['literal', g.all]]]);
 
-      const fresh = both.filter((c) => !prevBoth.has(c));
+      const fresh = g.bothYes.filter((c) => !prevBoth.has(c));
       if (fresh.length && !first && !reduced) flash(fresh);
-      prevBoth = new Set(both);
+      prevBoth = new Set(g.bothYes);
       first = false;
     }
 
-    $('countA').textContent = state.a.length;
-    $('countB').textContent = state.b.length;
-    $('matchN').textContent = both.length;
-    $('gripN').textContent = both.length ? both.length + ' in common' : 'tap to open';
-    $('empty').hidden = both.length > 0;
+    $('countA').textContent = state.a.yes.length;
+    $('countANo').textContent = state.a.no.length;
+    $('countB').textContent = state.b.yes.length;
+    $('countBNo').textContent = state.b.no.length;
 
-    const list = $('matches');
-    list.innerHTML = '';
-    both
-      .map((c) => ({ c, n: state.names[c] || c }))
-      .sort((x, y) => x.n.localeCompare(y.n))
-      .forEach(({ c, n }) => {
-        const li = document.createElement('li');
-        li.innerHTML = `<span class="code">${c}</span><span>${n}</span>`;
-        list.appendChild(li);
-      });
+    $('matchN').textContent = g.bothYes.length;
+    $('gripN').textContent = g.bothYes.length ? g.bothYes.length + ' in common' : 'tap to open';
+    $('empty').hidden = g.bothYes.length > 0;
+    fill('matches', named(g.bothYes));
+
+    // One wants to go, the other has already been — the ones to stop suggesting.
+    const been = (s) => {
+      if (side) return side === s ? "you've been" : "they've been";
+      const n = (state.travellers && state.travellers[s]) || '';
+      return n ? n + " has been" : "Traveller " + s.toUpperCase() + " has been";
+    };
+    const clashes = named(g.aYesBNo).map((r) => ({ ...r, who: been('b') }))
+      .concat(named(g.aNoBYes).map((r) => ({ ...r, who: been('a') })))
+      .sort((x, y) => x.n.localeCompare(y.n));
+    $('clashN').textContent = clashes.length;
+    $('clashEmpty').hidden = clashes.length > 0;
+    fill('clashes', clashes);
   }
 
   function flash(codes) {
@@ -454,24 +608,33 @@
     })(t0);
   }
 
-  function toggle(code, name) {
+  // Each click moves the country on one step: would go, been there, then clear.
+  function cycle(code, name) {
     if (!side) return askIdentity();
     const mine = state[side];
-    const i = mine.indexOf(code);
-    if (i >= 0) mine.splice(i, 1); else mine.push(code);   // optimistic
+    const next = mine.yes.includes(code) ? 'no' : mine.no.includes(code) ? null : 'yes';
+
+    for (const list of [mine.yes, mine.no]) {          // optimistic
+      const i = list.indexOf(code);
+      if (i >= 0) list.splice(i, 1);
+    }
+    if (next) mine[next].push(code);
     if (name) state.names[code] = name;
     draw();
     if (solo) return;
-    fetch('/api/toggle?room=' + room, {
+    fetch('/api/mark?room=' + room, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ side, code, name }),
+      body: JSON.stringify({ side, code, name, mark: next }),
     }).catch(() => {});
   }
 
   function paintRoster() {
-    $('nameA').innerHTML = 'Traveller A' + (side === 'a' ? ' <span class="you">— you</span>' : '');
-    $('nameB').innerHTML = 'Traveller B' + (side === 'b' ? ' <span class="you">— you</span>' : '');
+    const t = state.travellers || emptyTravellers();
+    const label = (s, fallback) =>
+      esc(t[s] || fallback) + (side === s ? ' <span class="you">— you</span>' : '');
+    $('nameA').innerHTML = label('a', 'Traveller A');
+    $('nameB').innerHTML = label('b', 'Traveller B');
   }
 
   /* ---------- live sync ---------- */
@@ -481,8 +644,11 @@
     catch (_) { return goSolo(); }
     es.onmessage = (e) => {
       $('live').classList.add('on');
-      state = JSON.parse(e.data);
+      state = readState(JSON.parse(e.data));
+      paintRoster();
       draw();
+      // Refresh the gate so the second person sees a name land on a side.
+      if (askingIdentity) askIdentity();
     };
     es.onerror = () => $('live').classList.remove('on');
   }
@@ -502,7 +668,7 @@
   });
   $('clear').addEventListener('click', () => {
     if (!side) return askIdentity();
-    state[side] = [];
+    state[side] = emptySide();
     draw();
     if (solo) return;
     fetch('/api/clear?room=' + room, {
@@ -526,8 +692,30 @@
       const token = cfg.token || store.get('cg:token') || FALLBACK_TOKEN;
       if (!token) return askToken();
       buildMap(token);
-      if (!solo) connect();
-      if (!side) askIdentity();
+      const readyToPick = () => {
+        // Returning visitors keep their side in localStorage — re-assert the name
+        // so the other person still sees who's on which colour.
+        const remembered = store.get(NAME_KEY);
+        if (side && remembered && !solo) {
+          state.travellers[side] = remembered;
+          fetch('/api/claim?room=' + room, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ side, name: remembered }),
+          }).catch(() => {});
+        }
+        paintRoster();
+        draw();
+        if (!side) askIdentity();
+      };
+      if (solo) return readyToPick();
+      connect();
+      // Load who's already claimed before the identity gate opens.
+      fetch('/api/state?room=' + room)
+        .then((r) => (r.ok ? r.json() : Promise.reject()))
+        .then((raw) => { state = readState(raw); })
+        .catch(() => {})
+        .then(readyToPick);
     });
 })();
 </script>
